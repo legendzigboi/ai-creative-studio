@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
+import { supabase } from "./lib/supabase";
+import AuthScreen from "./components/AuthScreen";
 
 const studios = [
   {
@@ -65,6 +67,59 @@ function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [notification, setNotification] = useState(false);
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [isRecovery, setIsRecovery] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+
+      setSession(nextSession);
+
+      if (event === "PASSWORD_RECOVERY") {
+        setIsRecovery(true);
+      }
+
+      if (event === "SIGNED_OUT") {
+        setIsRecovery(false);
+      }
+    });
+
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active) return;
+
+        if (error) {
+          console.error("Could not restore authentication session:", error);
+        }
+
+        setSession(data?.session ?? null);
+
+        if (window.location.hash.includes("type=recovery")) {
+          setIsRecovery(true);
+        }
+
+        setAuthLoading(false);
+      })
+      .catch((error) => {
+        console.error("Authentication initialization failed:", error);
+
+        if (active) {
+          setAuthLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const openStudio = (studio) => {
     setActiveStudio(studio);
@@ -85,6 +140,45 @@ function App() {
   };
 
   const selectedStudio = studios.find((studio) => studio.id === activeStudio);
+  const user = session?.user;
+  const userName =
+    user?.user_metadata?.full_name ||
+    user?.email?.split("@")[0] ||
+    "Creator";
+  const userInitial = userName.trim().charAt(0).toUpperCase() || "U";
+
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      window.alert(error.message);
+      return;
+    }
+
+    setActivePage("home");
+    setActiveStudio(null);
+    setMobileMenu(false);
+  };
+
+  if (authLoading) {
+    return <div className="auth-loading">PREPARING YOUR CREATIVE SPACE...</div>;
+  }
+
+  if (!session || isRecovery) {
+    return (
+      <AuthScreen
+        isRecovery={isRecovery}
+        onRecoveryComplete={() => {
+          setIsRecovery(false);
+          window.history.replaceState(
+            {},
+            document.title,
+            window.location.pathname + window.location.search
+          );
+        }}
+      />
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -135,9 +229,9 @@ function App() {
           </div>
 
           <button className="profile-button" onClick={() => selectPage("profile")}>
-            <div className="avatar">U</div>
+            <div className="avatar">{userInitial}</div>
             <div className="profile-info">
-              <strong>My Account</strong>
+              <strong>{userName}</strong>
               <span>Free workspace</span>
             </div>
             <span className="profile-more">•••</span>
@@ -177,7 +271,7 @@ function App() {
               ♧
               <i />
             </button>
-            <div className="top-avatar">U</div>
+            <div className="top-avatar">{userInitial}</div>
           </div>
 
           {notification && (
@@ -352,8 +446,32 @@ function App() {
           <div className="page-content simple-page">
             <span className="section-kicker">ACCOUNT SETTINGS</span>
             <h1>My Account</h1>
-            <p>Your account and workspace settings will be available here.</p>
-            <div className="empty-state"><div>◎</div><h2>Welcome, creator</h2><p>Account registration and profile settings are planned for a future milestone.</p><button className="primary-button" onClick={goHome}>Back to dashboard →</button></div>
+            <p>Manage your AI Creative Studio account.</p>
+
+            <div className="account-card">
+              <h2>Account information</h2>
+
+              <div className="account-detail">
+                <span>Full name</span>
+                <strong>{userName}</strong>
+              </div>
+
+              <div className="account-detail">
+                <span>Email address</span>
+                <strong>{user?.email || "Not available"}</strong>
+              </div>
+
+              <div className="account-detail">
+                <span>Account status</span>
+                <strong>
+                  {user?.email_confirmed_at ? "Email verified" : "Email confirmation pending"}
+                </strong>
+              </div>
+
+              <button className="account-logout" onClick={handleLogout}>
+                Sign out of your account
+              </button>
+            </div>
           </div>
         )}
       </main>
