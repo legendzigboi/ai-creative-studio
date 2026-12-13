@@ -3,6 +3,7 @@ import "./App.css";
 import { supabase } from "./lib/supabase";
 import AuthScreen from "./components/AuthScreen";
 import ProjectsPage from "./components/ProjectsPage";
+import HistoryPage from "./components/HistoryPage";
 
 const studios = [
   {
@@ -430,12 +431,7 @@ function App() {
         )}
 
         {activePage === "history" && (
-          <div className="page-content simple-page">
-            <span className="section-kicker">YOUR ACTIVITY</span>
-            <h1>Generation History</h1>
-            <p>Keep track of your creative activity.</p>
-            <div className="empty-state"><div>◷</div><h2>No generation history</h2><p>Your completed AI tasks will appear here.</p><button className="primary-button" onClick={goHome}>Start creating →</button></div>
-          </div>
+          <HistoryPage userId={user.id} />
         )}
 
         {activePage === "profile" && (
