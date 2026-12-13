@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import "./App.css";
 import { supabase } from "./lib/supabase";
 import AuthScreen from "./components/AuthScreen";
+import ProjectsPage from "./components/ProjectsPage";
 
 const studios = [
   {
@@ -425,12 +426,7 @@ function App() {
         )}
 
         {activePage === "projects" && (
-          <div className="page-content simple-page">
-            <span className="section-kicker">YOUR WORKSPACE</span>
-            <h1>My Projects</h1>
-            <p>Your creations will be organised here when you start generating content.</p>
-            <div className="empty-state"><div>▣</div><h2>No projects yet</h2><p>Your saved AI creations will appear here.</p><button className="primary-button" onClick={goHome}>Explore studios →</button></div>
-          </div>
+          <ProjectsPage userId={user.id} onOpenStudio={openStudio} />
         )}
 
         {activePage === "history" && (
